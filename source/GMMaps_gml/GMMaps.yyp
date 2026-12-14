@@ -1,0 +1,242 @@
+{
+  "$GMProject": "v1",
+  "%Name": "GMMaps",
+  "AudioGroups": [
+    {
+      "$GMAudioGroup": "v1",
+      "%Name": "audiogroup_default",
+      "exportDir": "",
+      "name": "audiogroup_default",
+      "resourceType": "GMAudioGroup",
+      "resourceVersion": "2.0",
+      "targets": -1
+    }
+  ],
+  "configs": {
+    "children": [],
+    "name": "Default"
+  },
+  "defaultScriptType": 0,
+  "Folders": [
+    {
+      "$GMFolder": "",
+      "%Name": "ExtensionCore",
+      "folderPath": "folders/ExtensionCore.yy",
+      "name": "ExtensionCore",
+      "resourceType": "GMFolder",
+      "resourceVersion": "2.0"
+    },
+    {
+      "$GMFolder": "",
+      "%Name": "GMMaps",
+      "folderPath": "folders/GMMaps.yy",
+      "name": "GMMaps",
+      "resourceType": "GMFolder",
+      "resourceVersion": "2.0"
+    },
+    {
+      "$GMFolder": "",
+      "%Name": "Demo",
+      "folderPath": "folders/Demo.yy",
+      "name": "Demo",
+      "resourceType": "GMFolder",
+      "resourceVersion": "2.0"
+    },
+    {
+      "$GMFolder": "",
+      "%Name": "Objects",
+      "folderPath": "folders/Demo/Objects.yy",
+      "name": "Objects",
+      "resourceType": "GMFolder",
+      "resourceVersion": "2.0"
+    },
+    {
+      "$GMFolder": "",
+      "%Name": "Rooms",
+      "folderPath": "folders/Demo/Rooms.yy",
+      "name": "Rooms",
+      "resourceType": "GMFolder",
+      "resourceVersion": "2.0"
+    },
+    {
+      "$GMFolder": "",
+      "%Name": "Scripts",
+      "folderPath": "folders/Demo/Scripts.yy",
+      "name": "Scripts",
+      "resourceType": "GMFolder",
+      "resourceVersion": "2.0"
+    }
+  ],
+  "ForcedPrefabProjectReferences": [],
+  "IncludedFiles": [],
+  "isEcma": false,
+  "LibraryEmitters": [],
+  "MetaData": {
+    "IDEVersion": "2024.14.4.222"
+  },
+  "name": "GMMaps",
+  "resources": [
+    {
+      "id": {
+        "name": "ExtensionCore",
+        "path": "extensions/ExtensionCore/ExtensionCore.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "GMMaps",
+        "path": "extensions/GMMaps/GMMaps.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "ExtensionCore_api",
+        "path": "scripts/ExtensionCore_api/ExtensionCore_api.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "ExtensionCore_exports",
+        "path": "scripts/ExtensionCore_exports/ExtensionCore_exports.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "GMMaps_API",
+        "path": "scripts/GMMaps_API/GMMaps_API.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "GMMaps_tools",
+        "path": "scripts/GMMaps_tools/GMMaps_tools.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "scr_maps_demo",
+        "path": "scripts/scr_maps_demo/scr_maps_demo.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "obj_maps_app",
+        "path": "objects/obj_maps_app/obj_maps_app.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "obj_maps_menu",
+        "path": "objects/obj_maps_menu/obj_maps_menu.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "obj_maps_map",
+        "path": "objects/obj_maps_map/obj_maps_map.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "obj_maps_shapes",
+        "path": "objects/obj_maps_shapes/obj_maps_shapes.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "obj_maps_geocode",
+        "path": "objects/obj_maps_geocode/obj_maps_geocode.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "obj_maps_tests",
+        "path": "objects/obj_maps_tests/obj_maps_tests.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "rm_maps_menu",
+        "path": "rooms/rm_maps_menu/rm_maps_menu.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "rm_maps_map",
+        "path": "rooms/rm_maps_map/rm_maps_map.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "rm_maps_shapes",
+        "path": "rooms/rm_maps_shapes/rm_maps_shapes.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "rm_maps_geocode",
+        "path": "rooms/rm_maps_geocode/rm_maps_geocode.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "rm_maps_tests",
+        "path": "rooms/rm_maps_tests/rm_maps_tests.yy"
+      }
+    }
+  ],
+  "resourceType": "GMProject",
+  "resourceVersion": "2.0",
+  "RoomOrderNodes": [
+    {
+      "roomId": {
+        "name": "rm_maps_menu",
+        "path": "rooms/rm_maps_menu/rm_maps_menu.yy"
+      }
+    },
+    {
+      "roomId": {
+        "name": "rm_maps_map",
+        "path": "rooms/rm_maps_map/rm_maps_map.yy"
+      }
+    },
+    {
+      "roomId": {
+        "name": "rm_maps_shapes",
+        "path": "rooms/rm_maps_shapes/rm_maps_shapes.yy"
+      }
+    },
+    {
+      "roomId": {
+        "name": "rm_maps_geocode",
+        "path": "rooms/rm_maps_geocode/rm_maps_geocode.yy"
+      }
+    },
+    {
+      "roomId": {
+        "name": "rm_maps_tests",
+        "path": "rooms/rm_maps_tests/rm_maps_tests.yy"
+      }
+    }
+  ],
+  "templateType": "game",
+  "TextureGroups": [
+    {
+      "$GMTextureGroup": "",
+      "%Name": "Default",
+      "autocrop": true,
+      "border": 2,
+      "compressFormat": "bz2",
+      "customOptions": "",
+      "directory": "",
+      "groupParent": null,
+      "isScaled": true,
+      "loadType": "default",
+      "mipsToGenerate": 0,
+      "name": "Default",
+      "resourceType": "GMTextureGroup",
+      "resourceVersion": "2.0",
+      "targets": -1
+    }
+  ]
+}

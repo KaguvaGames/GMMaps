@@ -1,0 +1,559 @@
+[gml_api]
+module GMMaps;
+
+// GMMaps: native maps over a GameMaker game.
+//
+//   iOS / macOS : Apple MapKit (no key, no account).
+//   Android     : MapLibre Native (open source, no key). Default tiles: OpenFreeMap (free, no key, no request limit).
+//   HTML5       : MapLibre GL JS with the same styles, loaded from a CDN when the first map is created.
+//   Windows / Linux: no map view. Every call returns MapsError.Unsupported; async calls still answer their callback.
+//
+// Coordinates: latitude / longitude in degrees (WGS 84), the same as GMLocation. Distances in meters.
+// Zoom: the web-map zoom level (0 = the whole world in 256 points, +1 = twice as close), on every platform.
+// Bearing: degrees clockwise from north. Tilt: degrees from straight down (0..60).
+// Screen positions are GUI coordinates (Draw GUI space): call maps_set_gui_size(display_get_gui_width(),
+// display_get_gui_height()) once, and again when you change the GUI size. Until then they are window pixels.
+// Colours are GameMaker colours (c_red, make_colour_rgb(...)) with a separate alpha (0..1).
+//
+// Handles: maps_create returns a map handle (> 0) or a negative MapsError. Markers and shapes get ids (> 0) that are
+// unique inside their map. Functions that change something return a MapsError (Ok = 0); maps_last_error() explains
+// the last failure in words.
+//
+// Events: the callback given to maps_create receives every event of that map as a MapsEvent struct (map ready, taps,
+// long presses, marker and shape taps, camera moves, user location, errors). Async requests (geocoding, snapshots,
+// location permission) take their own callback, which is always called exactly once, also on failure.
+// Callbacks arrive on the game thread, at the start of a later frame (ExtensionCore's queue): no async events.
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+enum MapsError : int32
+{
+    Ok = 0,
+    InvalidHandle = -1,     // not a map / marker / shape / request of this extension, or already removed
+    InvalidArgument = -2,   // out-of-range latitude, size <= 0, too few points, empty address...
+    Unsupported = -3,       // not on this platform (Windows, Linux), or not with this map backend
+    NoView = -4,            // the game has no window / activity / view controller to put the map in yet
+    Busy = -5,              // too many requests running at once
+    NotFound = -6,          // geocoding found no place
+    Network = -7,           // no connection, or the map / geocoding service did not answer
+    PermissionDenied = -8,  // location permission refused
+    Failed = -9,            // anything else (see maps_last_error())
+    Cancelled = -10,        // the map or request was destroyed before it finished
+    LimitReached = -11      // too many maps (16) or snapshots waiting to be read (32)
+}
+
+// Base map look. Standard, Muted and Dark work everywhere. Satellite and Hybrid: MapKit always; MapLibre (Android,
+// HTML5) only when the style_satellite / style_hybrid extension options are set (they need a tile provider
+// of your choice), else MapsError.Unsupported. Custom: the style URL given to maps_set_style_url (MapLibre only).
+[global, bind = typed_gml]
+enum MapsType : int32
+{
+    Standard = 0,
+    Muted = 1,
+    Dark = 2,
+    Satellite = 3,
+    Hybrid = 4,
+    Custom = 5
+}
+
+[global, bind = typed_gml]
+enum MapsEventType : int32
+{
+    Ready = 1,          // the map loaded its style: markers and shapes added before this show now
+    Tap = 2,            // a tap on the map (not on a marker or shape): latitude, longitude, x, y
+    LongPress = 3,      // a long press on the map: latitude, longitude, x, y
+    MarkerTap = 4,      // a tap on a marker: marker, latitude / longitude of the marker, x, y
+    ShapeTap = 5,       // a tap on a polyline / polygon / circle: shape, latitude / longitude of the tap
+    CameraStarted = 6,  // the camera started moving: gesture says whether the player moved it
+    CameraIdle = 7,     // the camera stopped: latitude, longitude, zoom, bearing, tilt
+    UserLocation = 8,   // the user-location dot moved: latitude, longitude, accuracy
+    Error = 9           // the map failed (style or tiles did not load): error, message
+}
+
+[global, bind = typed_gml]
+enum MapsLocationPermission : int32
+{
+    NotDetermined = 0,  // never asked
+    Denied = 1,         // the player refused (ask them to change it in the system settings)
+    Restricted = 2,     // parental controls / device policy
+    Granted = 3         // while the app is in use
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Structs
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Camera position. maps_get_camera fills every field; maps_set_camera changes only the fields you set.
+[global]
+class `[[MapsCamera]]` prototype Object
+{
+    [field, type_hint = `real?`]
+    property latitude : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property longitude : gmval { get; set; }
+    // web-map zoom level, 0..22
+    [field, type_hint = `real?`]
+    property zoom : gmval { get; set; }
+    // degrees clockwise from north
+    [field, type_hint = `real?`]
+    property bearing : gmval { get; set; }
+    // degrees from straight down, 0..60
+    [field, type_hint = `real?`]
+    property tilt : gmval { get; set; }
+}
+
+// Options for maps_create; every field is optional.
+[global]
+class `[[MapsOptions]]` prototype Object
+{
+    // MapsType (default Standard)
+    [field, type_hint = `MapsType?`]
+    property type : gmval { get; set; }
+    // MapLibre only: a style JSON URL; sets type to Custom
+    [field, type_hint = `string?`]
+    property style_url : gmval { get; set; }
+    // start camera (default: latitude 0, longitude 0, zoom 1)
+    [field, type_hint = `real?`]
+    property latitude : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property longitude : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property zoom : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property bearing : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property tilt : gmval { get; set; }
+    // gestures (default true)
+    [field, type_hint = `bool?`]
+    property scroll_gestures : gmval { get; set; }
+    [field, type_hint = `bool?`]
+    property zoom_gestures : gmval { get; set; }
+    [field, type_hint = `bool?`]
+    property rotate_gestures : gmval { get; set; }
+    [field, type_hint = `bool?`]
+    property tilt_gestures : gmval { get; set; }
+    // compass when rotated (default true), scale bar (default false)
+    [field, type_hint = `bool?`]
+    property compass : gmval { get; set; }
+    [field, type_hint = `bool?`]
+    property scale_bar : gmval { get; set; }
+    // show the user-location dot (default false; needs the location permission)
+    [field, type_hint = `bool?`]
+    property user_location : gmval { get; set; }
+    // zoom limits (default 0 and 22)
+    [field, type_hint = `real?`]
+    property min_zoom : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property max_zoom : gmval { get; set; }
+    // start visible (default true)
+    [field, type_hint = `bool?`]
+    property visible : gmval { get; set; }
+}
+
+// Everything that happens on a map, sent to the callback given to maps_create.
+[global]
+class `[[MapsEvent]]` prototype Object
+{
+    // MapsEventType
+    [field] property type : int32 { get; set; }
+    // the map handle
+    [field] property map : int32 { get; set; }
+    // Tap / LongPress / ShapeTap: where; MarkerTap: the marker; CameraIdle: the center; UserLocation: the user
+    [field] property latitude : real { get; set; }
+    [field] property longitude : real { get; set; }
+    // GUI position of the touch (Tap, LongPress, MarkerTap, ShapeTap), else 0
+    [field] property x : real { get; set; }
+    [field] property y : real { get; set; }
+    // MarkerTap: the marker id, else 0
+    [field] property marker : int32 { get; set; }
+    // ShapeTap: the shape id, else 0
+    [field] property shape : int32 { get; set; }
+    // CameraIdle (and Ready): the camera
+    [field] property zoom : real { get; set; }
+    [field] property bearing : real { get; set; }
+    [field] property tilt : real { get; set; }
+    // CameraStarted / CameraIdle: true when the player moved the camera, false when the game did
+    [field] property gesture : bool { get; set; }
+    // UserLocation: horizontal accuracy in meters (0 = unknown)
+    [field] property accuracy : real { get; set; }
+    // Error: a MapsError and a message
+    [field] property error : int32 { get; set; }
+    [field] property message : string { get; set; }
+}
+
+// A marker for maps_marker_add (unset fields take the defaults) or maps_marker_update (unset fields stay).
+[global]
+class `[[MapsMarker]]` prototype Object
+{
+    // position (required for maps_marker_add)
+    [field, type_hint = `real?`]
+    property latitude : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property longitude : gmval { get; set; }
+    // label shown under the marker ("" = none)
+    [field, type_hint = `string?`]
+    property title : gmval { get; set; }
+    // pin colour (default c_red); not used when the marker has an image
+    [field, type_hint = `real?`]
+    property color : gmval { get; set; }
+    // 0..1 (default 1)
+    [field, type_hint = `real?`]
+    property alpha : gmval { get; set; }
+    // degrees clockwise (default 0); turns with the map when flat is true
+    [field, type_hint = `real?`]
+    property rotation : gmval { get; set; }
+    // true: the image lies on the map and turns with it (a car seen from above); false: it faces the screen
+    [field, type_hint = `bool?`]
+    property flat : gmval { get; set; }
+    // which point of the image sits on the position, 0..1 (default 0.5, 1 = bottom centre)
+    [field, type_hint = `real?`]
+    property anchor_x : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property anchor_y : gmval { get; set; }
+    // drawing order among markers (higher on top, default 0)
+    [field, type_hint = `real?`]
+    property z_index : gmval { get; set; }
+    [field, type_hint = `bool?`]
+    property visible : gmval { get; set; }
+}
+
+// Line and fill style for polylines, polygons and circles. Unset fields take the defaults when adding and stay the
+// same when updating.
+[global]
+class `[[MapsShapeStyle]]` prototype Object
+{
+    // outline / line colour and alpha (default c_blue, 1)
+    [field, type_hint = `real?`]
+    property stroke_color : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property stroke_alpha : gmval { get; set; }
+    // line width in GUI units (default 3)
+    [field, type_hint = `real?`]
+    property stroke_width : gmval { get; set; }
+    // polygon / circle fill (default c_blue, 0.25)
+    [field, type_hint = `real?`]
+    property fill_color : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property fill_alpha : gmval { get; set; }
+    // drawing order among shapes (higher on top, default 0)
+    [field, type_hint = `real?`]
+    property z_index : gmval { get; set; }
+    [field, type_hint = `bool?`]
+    property visible : gmval { get; set; }
+}
+
+// maps_gui_to_world / maps_world_to_gui
+[global]
+class `[[MapsPoint]]` prototype Object
+{
+    // MapsError: Ok, or why the other fields are 0
+    [field] property error : int32 { get; set; }
+    [field] property latitude : real { get; set; }
+    [field] property longitude : real { get; set; }
+    // GUI coordinates
+    [field] property x : real { get; set; }
+    [field] property y : real { get; set; }
+    // maps_world_to_gui: true when the point is inside the map view
+    [field] property visible : bool { get; set; }
+}
+
+// One geocoding result
+[global]
+class `[[MapsPlace]]` prototype Object
+{
+    [field] property latitude : real { get; set; }
+    [field] property longitude : real { get; set; }
+    // a one-line address, as the platform writes it
+    [field] property formatted : string { get; set; }
+    // the place or building name, when there is one
+    [field] property name : string { get; set; }
+    [field] property street : string { get; set; }
+    [field] property house_number : string { get; set; }
+    [field] property city : string { get; set; }
+    [field] property region : string { get; set; }
+    [field] property postal_code : string { get; set; }
+    [field] property country : string { get; set; }
+    // ISO 3166-1 alpha-2: "ES", "US"...
+    [field] property country_code : string { get; set; }
+}
+
+// maps_geocode / maps_reverse_geocode answer
+[global]
+class `[[MapsGeocodeResult]]` prototype Object
+{
+    // the request id returned by the call
+    [field] property request : int32 { get; set; }
+    // Ok, NotFound, Network, InvalidArgument, Busy, Unsupported, Failed
+    [field] property error : int32 { get; set; }
+    [field] property message : string { get; set; }
+    // best match first; empty unless error is Ok
+    [field, type_hint = `MapsPlace[]`]
+    property places : gmval { get; set; }
+}
+
+// maps_snapshot options
+[global]
+class `[[MapsSnapshotOptions]]` prototype Object
+{
+    [field] property latitude : real { get; set; }
+    [field] property longitude : real { get; set; }
+    [field] property zoom : real { get; set; }
+    // image size in pixels (1..2048)
+    [field] property width : int32 { get; set; }
+    [field] property height : int32 { get; set; }
+    // MapsType (default Standard)
+    [field, type_hint = `MapsType?`]
+    property type : gmval { get; set; }
+    // MapLibre only: a style JSON URL (sets type to Custom)
+    [field, type_hint = `string?`]
+    property style_url : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property bearing : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property tilt : gmval { get; set; }
+}
+
+// maps_snapshot answer. On Ok the image waits inside the extension: copy it with maps_snapshot_read.
+[global]
+class `[[MapsSnapshotResult]]` prototype Object
+{
+    [field] property request : int32 { get; set; }
+    // Ok, Network, InvalidArgument, Busy, Unsupported, LimitReached, Failed
+    [field] property error : int32 { get; set; }
+    [field] property message : string { get; set; }
+    // pixels; the image is width * height * 4 bytes, RGBA, top row first (ready for buffer_set_surface)
+    [field] property width : int32 { get; set; }
+    [field] property height : int32 { get; set; }
+    [field] property size : int32 { get; set; }
+}
+
+// maps_location_permission_request answer
+[global]
+class `[[MapsPermissionResult]]` prototype Object
+{
+    // MapsLocationPermission after the question
+    [field] property status : int32 { get; set; }
+    // Ok, or Unsupported / NoView / Busy / Failed
+    [field] property error : int32 { get; set; }
+    [field] property message : string { get; set; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// General
+// ---------------------------------------------------------------------------------------------------------------------
+
+// "GMMaps 1.0.0 (MapKit, iOS)", "(MapKit, macOS)", "(MapLibre Native, Android)", "(MapLibre GL JS, HTML5)" or "(no map view)"
+[global, bind = typed_gml]
+function maps_get_version() : string;
+
+// true where native maps exist (iOS, macOS, Android, HTML5)
+[global, bind = typed_gml]
+function maps_is_supported() : bool;
+
+// The last failure in words ("" when the last call worked)
+[global, bind = typed_gml]
+function maps_last_error() : string;
+
+// The size of your GUI layer, so positions given to maps_create / maps_set_rect and returned in events are GUI
+// coordinates. Call it again when the GUI size changes: open maps move and resize at once. 0, 0 = window pixels.
+[global, bind = typed_gml]
+function maps_set_gui_size(width : real, height : real) : int32;
+
+// Destroys every map and drops every pending request and snapshot. Runs by itself when the game ends.
+[global, finish_fn, bind = typed_gml]
+function maps_shutdown() : unit;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Map views
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Opens a native map view over the game, in GUI coordinates. Returns a map handle (> 0) or a negative MapsError.
+// The map is a native view: it is drawn above everything the game draws (draw your HUD around it, not over it) and
+// takes the touches inside its rectangle. `callback(event)` receives every MapsEvent of this map; the first one is
+// Ready (or Error). The view keeps its GUI rectangle when the screen rotates.
+[global, bind = typed_gml]
+function maps_create(x : real, y : real, width : real, height : real, [type_hint = `MapsOptions?`] options : gmval, callback : func) : int32;
+
+// Removes the map view and everything on it. Returns Ok or InvalidHandle.
+[global, bind = typed_gml]
+function maps_destroy(map : int32) : int32;
+
+[global, bind = typed_gml]
+function maps_is_valid(map : int32) : bool;
+
+// Moves / resizes the map view (GUI coordinates)
+[global, bind = typed_gml]
+function maps_set_rect(map : int32, x : real, y : real, width : real, height : real) : int32;
+
+// Hides or shows the view (a hidden map keeps its state and takes no touches)
+[global, bind = typed_gml]
+function maps_set_visible(map : int32, visible : bool) : int32;
+
+[global, bind = typed_gml]
+function maps_is_ready(map : int32) : bool;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Camera
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Moves the camera. Only the fields you set change. `duration_ms` 0 = jump, > 0 = animate.
+[global, bind = typed_gml]
+function maps_set_camera(map : int32, [type_hint = `MapsCamera`] camera : gmval, duration_ms : int32) : int32;
+
+// The current camera, every field set; undefined for a bad handle
+[global, bind = typed_gml, type_hint = `MapsCamera?`]
+function maps_get_camera(map : int32) : gmval;
+
+// Shows the box south..north, west..east with `padding` GUI units around it
+[global, bind = typed_gml]
+function maps_fit_bounds(map : int32, south : real, west : real, north : real, east : real, padding : real, duration_ms : int32) : int32;
+
+[global, bind = typed_gml]
+function maps_set_zoom_limits(map : int32, min_zoom : real, max_zoom : real) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Look and controls
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Returns Ok, or Unsupported for Satellite / Hybrid on MapLibre without a style URL option
+[global, bind = typed_gml]
+function maps_set_type(map : int32, [type_hint = `MapsType`] type : gmval) : int32;
+
+// MapLibre (Android, HTML5): any MapLibre / Mapbox GL style JSON URL. MapKit: Unsupported.
+[global, bind = typed_gml]
+function maps_set_style_url(map : int32, url : string) : int32;
+
+[global, bind = typed_gml]
+function maps_set_gestures(map : int32, scroll : bool, zoom : bool, rotate : bool, tilt : bool) : int32;
+
+[global, bind = typed_gml]
+function maps_set_controls(map : int32, compass : bool, scale_bar : bool) : int32;
+
+// Shows the user-location dot (UserLocation events follow it). `follow` keeps the camera on the user until the player
+// drags the map. Needs the location permission: returns PermissionDenied (and shows nothing) without it.
+[global, bind = typed_gml]
+function maps_set_user_location(map : int32, show : bool, follow : bool) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Conversions
+// ---------------------------------------------------------------------------------------------------------------------
+
+// GUI position -> latitude / longitude on this map
+[global, bind = typed_gml, type_hint = `MapsPoint`]
+function maps_gui_to_world(map : int32, x : real, y : real) : gmval;
+
+// latitude / longitude -> GUI position (to draw your own things next to the map)
+[global, bind = typed_gml, type_hint = `MapsPoint`]
+function maps_world_to_gui(map : int32, latitude : real, longitude : real) : gmval;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Markers
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Adds a marker; returns its id (> 0) or a negative MapsError. Taps on it send MarkerTap events. Without an image a
+// marker is the platform's pin in `color` (MapKit's balloon, a drawn pin on MapLibre) with the title under it.
+[global, bind = typed_gml]
+function maps_marker_add(map : int32, [type_hint = `MapsMarker`] marker : gmval) : int32;
+
+// Changes only the fields you set
+[global, bind = typed_gml]
+function maps_marker_update(map : int32, marker : int32, [type_hint = `MapsMarker`] changes : gmval) : int32;
+
+// Moves a marker (cheap: call it every frame for a moving player)
+[global, bind = typed_gml]
+function maps_marker_set_position(map : int32, marker : int32, latitude : real, longitude : real) : int32;
+
+// Gives the marker an image: `width` * `height` RGBA pixels from `buffer` at `offset` (buffer_get_surface of a
+// surface; maps_marker_set_sprite in GMMaps_tools does it all). `scale`: image pixels per GUI unit (2 = a
+// sharp image drawn at half its pixel size). rotation, flat and anchor_x / anchor_y apply to image markers only.
+[global, bind = typed_gml]
+function maps_marker_set_image(map : int32, marker : int32, [type_hint = buffer] buffer, offset : int32, width : int32, height : int32, scale : real) : int32;
+
+// Back to the default pin
+[global, bind = typed_gml]
+function maps_marker_clear_image(map : int32, marker : int32) : int32;
+
+[global, bind = typed_gml]
+function maps_marker_remove(map : int32, marker : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Shapes (polylines, polygons, circles share one id space per map)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// `points` = [lat0, lon0, lat1, lon1, ...] (at least 2 points). Returns the shape id or a negative MapsError.
+[global, bind = typed_gml]
+function maps_polyline_add(map : int32, [type_hint = `real[]`] points : gmval, [type_hint = `MapsShapeStyle?`] style : gmval) : int32;
+
+// `points` = [lat0, lon0, lat1, lon1, ...] (at least 3 points; closes by itself)
+[global, bind = typed_gml]
+function maps_polygon_add(map : int32, [type_hint = `real[]`] points : gmval, [type_hint = `MapsShapeStyle?`] style : gmval) : int32;
+
+// A circle of `radius` meters on the ground
+[global, bind = typed_gml]
+function maps_circle_add(map : int32, latitude : real, longitude : real, radius : real, [type_hint = `MapsShapeStyle?`] style : gmval) : int32;
+
+// New points for a polyline or polygon
+[global, bind = typed_gml]
+function maps_shape_set_points(map : int32, shape : int32, [type_hint = `real[]`] points : gmval) : int32;
+
+// New centre and radius for a circle
+[global, bind = typed_gml]
+function maps_circle_set(map : int32, shape : int32, latitude : real, longitude : real, radius : real) : int32;
+
+// Changes only the style fields you set
+[global, bind = typed_gml]
+function maps_shape_set_style(map : int32, shape : int32, [type_hint = `MapsShapeStyle`] style : gmval) : int32;
+
+[global, bind = typed_gml]
+function maps_shape_remove(map : int32, shape : int32) : int32;
+
+// Removes every marker and shape of the map
+[global, bind = typed_gml]
+function maps_clear(map : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Location permission (for the user-location dot; shared with GMLocation, it is the same system permission)
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function maps_location_permission_status() : int32;
+
+// Asks for "while in use" location access (once: later calls answer with the stored choice).
+// `callback(MapsPermissionResult)` is always called once. Returns Ok, or Busy while a question is open.
+[global, bind = typed_gml]
+function maps_location_permission_request(callback : func) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Geocoding (needs a network connection)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Address or place text -> places. `max_results` 1..20 (0 = 5). Returns a request id (> 0) or a negative MapsError; `callback(MapsGeocodeResult)`
+// is always called once. Apple and Android use the system geocoder; HTML5 uses Nominatim (OpenStreetMap; at most one
+// request per second, queued) or the geocoder_url extension option.
+[global, bind = typed_gml]
+function maps_geocode(address : string, max_results : int32, callback : func) : int32;
+
+// latitude / longitude -> addresses
+[global, bind = typed_gml]
+function maps_reverse_geocode(latitude : real, longitude : real, max_results : int32, callback : func) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Static snapshots (an image of a map, without a view)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Renders a map image off screen. Returns a request id (> 0) or a negative MapsError; `callback(MapsSnapshotResult)`
+// is always called once. Copy the pixels with maps_snapshot_read (or maps_snapshot_to_sprite in GMMaps_tools).
+[global, bind = typed_gml]
+function maps_snapshot([type_hint = `MapsSnapshotOptions`] options : gmval, callback : func) : int32;
+
+// Copies a finished snapshot (width * height * 4 bytes) into `buffer` at `offset` and frees it. Returns the bytes
+// copied or a negative MapsError (InvalidHandle, InvalidArgument when the buffer is too small).
+[global, bind = typed_gml]
+function maps_snapshot_read(request : int32, [type_hint = buffer] buffer, offset : int32) : int32;
+
+// Frees a finished snapshot without reading it
+[global, bind = typed_gml]
+function maps_snapshot_free(request : int32) : int32;
