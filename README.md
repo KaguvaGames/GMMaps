@@ -144,6 +144,11 @@ shapes page (pins, a sprite marker, lines, areas, taps), a geocoding and snapsho
 `-maps_autotest` (or `GMMAPS_AUTOTEST=1`, or `?maps_autotest=1` in a browser) to run the self-test unattended; it writes
 `gmmaps_autotest_log.txt` to the save folder and ends the game.
 
+## Support
+
+GMMaps is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
+
 ## Licence
 
 GMMaps: free to use, also in games you sell. Your game's credits must say "Uses GMMaps by Kaguva Games". See [LICENSE](LICENSE).
