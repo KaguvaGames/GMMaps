@@ -8,10 +8,13 @@ geocoding and reverse geocoding, and map snapshots into a buffer or sprite. One 
 |---|---|---|---|---|
 | iOS | Apple MapKit | no | xcframework (device arm64 + simulator) | **98 passed** on a real iPhone 13, iOS 27.2 (2026-12-13). Not in the iOS 27 simulator: it needs UIScene, which the 2024.14 runner lacks |
 | macOS | Apple MapKit | no | universal dylib (arm64 + x86_64) | **98 passed** (YoYo runner on the Mac mini) |
-| Android | MapLibre Native 13.8.0 (`org.maplibre.gl:android-sdk-opengl`) | no | 98 / 98 on an Android 15 arm64 emulator (2026-12-12) | no real phone yet |
+| Android | MapLibre Native 13.8.0 (`org.maplibre.gl:android-sdk-opengl`) | no | APK (arm64, runtime 2024.14.4.268) | **98 passed** on an Android 15 arm64 emulator (2026-12-12); **90 passed** on a real Pixel 9, Android 17 (2026-12-22, phone test: map style inside the APK, no internet, geocoding not tried) |
 | HTML5 | MapLibre GL JS 5.24.1 (loaded from a CDN on first use) | no | yes | **98 passed** in headless Edge, plus taps, long press, marker and shape taps |
 | Windows | none: every call answers `MapsError.Unsupported` | – | DLL (VS 2022) | **13 passed** (the Unsupported paths) |
 | Linux | none (same stub) | – | not built yet | not run |
+
+**Never tried:** touch gestures (pan, pinch, rotate) and the location permission request with a real user-location dot on
+a real phone; on the Pixel 9, OpenFreeMap tiles, geocoding and Nominatim (the phone test uses no internet); Linux.
 
 ## Why MapLibre on Android (and not Google Maps)
 

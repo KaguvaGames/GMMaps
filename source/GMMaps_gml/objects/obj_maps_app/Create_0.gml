@@ -17,4 +17,5 @@ maps_demo_update_gui();
 global.maps_autotest = environment_get_variable("GMMAPS_AUTOTEST") != "";
 // (HTML5 passes the page URL's query parameters as parameter_string)
 for (var _i = 0; _i <= parameter_count(); _i++) if (string_pos("maps_autotest", parameter_string(_i)) > 0) global.maps_autotest = true;
+if (MAPS_PHONE_TEST) global.maps_autotest = true;
 autotest_started = false;

@@ -62,4 +62,10 @@ find_event = function(_type, _map, _since = 0)
 };
 
 supported = global.maps_ok;
+probe_done = false; // Android start-up check in step 0
+probe_max_ms = 0;
+probe_tries = 0;
+frame_max_ms = 0; // Android: slowest per-frame call, and calls that gave up because the main thread waited
+frame_fails = 0;
+log($"phone test (offline style, no geocoding): {MAPS_PHONE_TEST}");
 log($"start os_type={os_type} browser={os_browser} {extension_exists("GMMaps") ? maps_get_version() : "no GMMaps"}");

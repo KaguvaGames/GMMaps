@@ -1,4 +1,4 @@
-param([string]$Out = "D:\gmmaps_build\android", [int]$Jobs = 8)  # -Jobs 2 keeps a busy laptop usable
+param([string]$Out = "D:\gmmaps_build\android", [int]$Jobs = 8, [switch]$Phone)  # -Jobs 2 keeps a busy laptop usable
 # Builds the GMMaps demo APK on this laptop, from a COPY of the project (never the repo folder).
 #   powershell -ExecutionPolicy Bypass -File tools\build_android.ps1
 # Output: <Out>\gmmaps-demo-debugkey-<yyyyMMdd-HHmm>-<commit>.apk, a release build signed with Android's
@@ -24,6 +24,23 @@ $src = "$Out\src_$stamp"
 New-Item -ItemType Directory -Force $src | Out-Null
 robocopy $project $src /E /NFL /NDL /NJH /NJS /NP | Out-Null
 $pkg = "com.kaguva.gmmaps"
+if ($Phone) {
+    # Real-phone test build: the self-test starts by itself and needs nothing outside the phone (no internet, location or
+    # keys). The map style is tools\android_offline_style.json, shipped as an included file; geocoding is not tried.
+    $sd = "$src\scripts\scr_maps_demo\scr_maps_demo.gml"
+    [IO.File]::WriteAllText($sd, [IO.File]::ReadAllText($sd).Replace("#macro MAPS_PHONE_TEST false", "#macro MAPS_PHONE_TEST true"))
+    New-Item -ItemType Directory -Force "$src\datafiles" | Out-Null
+    Copy-Item "$repo\tools\android_offline_style.json" "$src\datafiles\gmmaps_offline_style.json"
+    $yyp = "$src\GMMaps.yyp"
+    $y = [IO.File]::ReadAllText($yyp)
+    $y = $y.Replace('"IncludedFiles": [],', '"IncludedFiles": [{"$GMIncludedFile":"","%Name":"gmmaps_offline_style.json","CopyToMask":-1,"filePath":"datafiles","name":"gmmaps_offline_style.json","resourceType":"GMIncludedFile","resourceVersion":"2.0",},],')
+    [IO.File]::WriteAllText($yyp, $y)
+    $ey = "$src\extensions\GMMaps\GMMaps.yy"
+    $e = [IO.File]::ReadAllText($ey)
+    foreach ($u in "liberty", "positron", "dark") { $e = $e.Replace("`"defaultValue`": `"https://tiles.openfreemap.org/styles/$u`"", "`"defaultValue`": `"asset://gmmaps_offline_style.json`"") }
+    [IO.File]::WriteAllText($ey, $e)
+    if (-not ([IO.File]::ReadAllText($sd).Contains("MAPS_PHONE_TEST true")) -or -not $y.Contains("gmmaps_offline_style") -or ([regex]::Matches($e, "asset://gmmaps_offline").Count -ne 3)) { throw "-Phone: patching the copy failed" }
+}
 
 $log = "$Out\igor_$stamp.log"
 Start-Process -WindowStyle Hidden "$env:ANDROID_HOME\platform-tools\adb.exe" "start-server"; Start-Sleep 3
@@ -42,7 +59,7 @@ Remove-Item "$proj\$pkg\build\outputs\apk\release\*.apk" -ErrorAction SilentlyCo
 & cmd /c "`"$proj\gradle\gradlew.bat`" -p `"$proj`" --max-workers=$Jobs assembleRelease" *>> $log
 $apk = Get-ChildItem "$proj\$pkg\build\outputs\apk\release\*.apk" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
 if (-not $apk) { throw "No APK: see $log" }
-$final = "$Out\gmmaps-demo-debugkey-$stamp-$commit.apk"
+$final = "$Out\gmmaps-demo-debugkey-$(if ($Phone) { "phone-" })$stamp-$commit.apk"
 Copy-Item $apk $final
 "APK: $final ($([math]::Round((Get-Item $final).Length/1MB, 1)) MB)"
 "Log: $log"

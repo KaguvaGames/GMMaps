@@ -63,6 +63,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -216,11 +217,34 @@ public class GMMaps extends GMMapsInternal {
         }
         FutureTask<T> task = new FutureTask<>(c);
         MAIN.post(task);
-        try {
-            return task.get(5, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            lastError = fn + ": the main thread did not answer (" + e + ")";
-            return fallback;
+        // While Android starts the app, rotates it or brings it back, its main thread waits for the game's next frame
+        // (GLSurfaceView), and that frame is the one waiting here: give up at once instead of freezing the game.
+        // An idle main thread sits in a native call (RUNNABLE); waiting on a lock or a frame shows as WAITING.
+        Thread ui = Looper.getMainLooper().getThread();
+        long start = System.nanoTime(), waitingSince = 0;
+        while (true) {
+            try {
+                return task.get(10, TimeUnit.MILLISECONDS);
+            } catch (TimeoutException te) {
+                long now = System.nanoTime();
+                Thread.State st = ui.getState();
+                boolean waiting = st == Thread.State.WAITING || st == Thread.State.TIMED_WAITING || st == Thread.State.BLOCKED;
+                if (!waiting) waitingSince = 0;
+                else if (waitingSince == 0) waitingSince = now;
+                boolean stuck = waitingSince != 0 && now - waitingSince > 150_000_000L;
+                if (stuck || now - start > 5_000_000_000L) {
+                    if (task.cancel(false)) { // not started: it never runs later
+                        lastError = fn + (stuck ? ": Android's main thread is waiting for this game frame (the app is starting, rotating or coming back): call again in a later step"
+                                                : ": the main thread did not answer in 5 s");
+                        Log.i(TAG, "GMMaps: " + lastError);
+                        return fallback;
+                    }
+                    try { return task.get(); } catch (Exception e) { lastError = fn + ": " + e; return fallback; } // already running: let it finish
+                }
+            } catch (Exception e) {
+                lastError = fn + ": the main thread did not answer (" + e + ")";
+                return fallback;
+            }
         }
     }
 

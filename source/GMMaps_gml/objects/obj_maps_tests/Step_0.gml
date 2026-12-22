@@ -5,6 +5,15 @@ if (_first) { step_started = true; step_time = current_time; }
 var _elapsed = (current_time - step_time) / 1000;
 var _next = false;
 
+// Android: one call to the map every frame; when the screen is rotated or resized during the run, Android's main thread
+// waits for the game's frame, and the call must answer at once (Failed), never freeze the frame.
+if (os_type == os_android && map > 0 && maps_is_valid(map))
+{
+    var _ft = get_timer();
+    if (is_undefined(maps_get_camera(map))) frame_fails++;
+    frame_max_ms = max(frame_max_ms, (get_timer() - _ft) / 1000);
+}
+
 if (!supported)
 {
     // ---------------------------------------------------------------------------------------------------- no map view
@@ -41,6 +50,19 @@ else switch (step)
 {
     // ---------------------------------------------------------------------------------------------------------- 0
     case 0:
+        // Android: while the app starts, its main thread waits for the game's frame; calls in that frame must answer
+        // Failed at once (call again later), never freeze the game. Retry until GMMaps answers.
+        if (os_type == os_android && !probe_done)
+        {
+            var _t0 = get_timer();
+            var _pr = maps_set_gui_size(MAPS_GUI_W, global.maps_gui_h);
+            probe_max_ms = max(probe_max_ms, (get_timer() - _t0) / 1000);
+            probe_tries++;
+            if (_pr == MapsError.Failed && _elapsed < 20) break;
+            probe_done = true;
+            log($"     first answer after {probe_tries} frames, slowest call {round(probe_max_ms)} ms: {maps_error_name(_pr)} {_pr == MapsError.Ok ? "" : maps_last_error()}");
+            check("Android: no call freezes a start-up frame (each under 1 s)", probe_max_ms < 1000, $"{round(probe_max_ms)} ms");
+        }
         check("maps_get_version", string_pos("GMMaps", maps_get_version()) == 1, maps_get_version());
         check("maps_is_supported", maps_is_supported());
         expect("maps_set_gui_size", maps_set_gui_size(MAPS_GUI_W, global.maps_gui_h), MapsError.Ok);
@@ -183,7 +205,7 @@ else switch (step)
         check("maps_set_type Satellite -> Ok or Unsupported", _sat == MapsError.Ok || _sat == MapsError.Unsupported, maps_error_name(_sat));
         log("     satellite: " + maps_error_name(_sat));
         maps_set_type(map, MapsType.Standard);
-        var _su = maps_set_style_url(map, "https://tiles.openfreemap.org/styles/liberty");
+        var _su = maps_set_style_url(map, MAPS_PHONE_TEST ? MAPS_OFFLINE_STYLE : "https://tiles.openfreemap.org/styles/liberty");
         check("maps_set_style_url -> Ok (MapLibre) or Unsupported (MapKit)", _su == MapsError.Ok || _su == MapsError.Unsupported, maps_error_name(_su));
         log("     style url: " + maps_error_name(_su));
         expect("maps_set_gestures", maps_set_gestures(map, true, true, false, false), MapsError.Ok);
@@ -249,6 +271,7 @@ else switch (step)
 
     // ---------------------------------------------------------------------------------------------------------- 8
     case 8: // geocoding
+        if (MAPS_PHONE_TEST) { log("     geocoding: not tried (phone test: it needs the internet)"); step = 10; step_started = false; break; }
         if (_first)
         {
             last_answer = undefined;
@@ -397,7 +420,7 @@ else switch (step)
         if (_elapsed < 1.5) break;
         var _keys = variable_struct_get_names(answers), _dups = "";
         for (var _i = 0; _i < array_length(_keys); _i++) if (answers[$ _keys[_i]] != 1) _dups += $" {_keys[_i]}x{answers[$ _keys[_i]]}";
-        check("every async callback ran exactly once", _dups == "" && array_length(_keys) >= 6, $"{array_length(_keys)} answers;{_dups}");
+        check("every async callback ran exactly once", _dups == "" && array_length(_keys) >= (MAPS_PHONE_TEST ? 2 : 6), $"{array_length(_keys)} answers;{_dups}");
         step = 99;
         step_started = false;
         break;
@@ -408,6 +431,8 @@ if (_next) { step++; step_started = false; }
 if (step == 99)
 {
     done = true;
+    if (os_type == os_android)
+        check($"Android: a call every frame never froze it (slowest {round(frame_max_ms)} ms, {frame_fails} answered while the main thread waited)", frame_max_ms < 1000);
     log($"checks: {passed} passed, {failed} failed, {passed + failed} total");
     log(failed == 0 ? "done RESULT=PASS" : $"done RESULT=FAIL ({failed} failed)");
     if (global.maps_autotest && os_browser == browser_not_a_browser) alarm[0] = 30;
