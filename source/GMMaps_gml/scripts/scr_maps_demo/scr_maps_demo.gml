@@ -4,6 +4,8 @@
 // Real-phone test build (tools/build_android.ps1 -Phone sets it to true in its copy of the project): the self-test starts by
 // itself and uses only the phone: the map style is gmmaps_offline_style.json inside the APK, and geocoding is not tried.
 #macro MAPS_PHONE_TEST false
+// Self-test that starts by itself, with the internet (tools/build_android.ps1 -AutoTest sets it in its copy)
+#macro MAPS_AUTOSTART false
 #macro MAPS_OFFLINE_STYLE "asset://gmmaps_offline_style.json"
 #macro MAPS_COL_BG      make_colour_rgb(22, 26, 34)
 #macro MAPS_COL_PANEL   make_colour_rgb(34, 40, 52)

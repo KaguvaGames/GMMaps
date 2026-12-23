@@ -1,4 +1,4 @@
-param([string]$Out = "D:\gmmaps_build\android", [int]$Jobs = 8, [switch]$Phone)  # -Jobs 2 keeps a busy laptop usable
+param([string]$Out = "D:\gmmaps_build\android", [int]$Jobs = 8, [switch]$Phone, [switch]$AutoTest)  # -Jobs 2 keeps a busy laptop usable
 # Builds the GMMaps demo APK on this laptop, from a COPY of the project (never the repo folder).
 #   powershell -ExecutionPolicy Bypass -File tools\build_android.ps1
 # Output: <Out>\gmmaps-demo-debugkey-<yyyyMMdd-HHmm>-<commit>.apk, a release build signed with Android's
@@ -24,6 +24,12 @@ $src = "$Out\src_$stamp"
 New-Item -ItemType Directory -Force $src | Out-Null
 robocopy $project $src /E /NFL /NDL /NJH /NJS /NP | Out-Null
 $pkg = "com.kaguva.gmmaps"
+if ($AutoTest) {
+    # Self-test that starts by itself, with the internet (OpenFreeMap tiles, Android's Geocoder or Nominatim)
+    $sd = "$src\scripts\scr_maps_demo\scr_maps_demo.gml"
+    [IO.File]::WriteAllText($sd, [IO.File]::ReadAllText($sd).Replace("#macro MAPS_AUTOSTART false", "#macro MAPS_AUTOSTART true"))
+    if (-not ([IO.File]::ReadAllText($sd).Contains("MAPS_AUTOSTART true"))) { throw "-AutoTest: patching the copy failed" }
+}
 if ($Phone) {
     # Real-phone test build: the self-test starts by itself and needs nothing outside the phone (no internet, location or
     # keys). The map style is tools\android_offline_style.json, shipped as an included file; geocoding is not tried.
@@ -59,7 +65,7 @@ Remove-Item "$proj\$pkg\build\outputs\apk\release\*.apk" -ErrorAction SilentlyCo
 & cmd /c "`"$proj\gradle\gradlew.bat`" -p `"$proj`" --max-workers=$Jobs assembleRelease" *>> $log
 $apk = Get-ChildItem "$proj\$pkg\build\outputs\apk\release\*.apk" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
 if (-not $apk) { throw "No APK: see $log" }
-$final = "$Out\gmmaps-demo-debugkey-$(if ($Phone) { "phone-" })$stamp-$commit.apk"
+$final = "$Out\gmmaps-demo-debugkey-$(if ($Phone) { "phone-" } elseif ($AutoTest) { "autotest-" })$stamp-$commit.apk"
 Copy-Item $apk $final
 "APK: $final ($([math]::Round((Get-Item $final).Length/1MB, 1)) MB)"
 "Log: $log"
