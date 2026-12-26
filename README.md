@@ -16,6 +16,19 @@ geocoding and reverse geocoding, and map snapshots into a buffer or sprite. One 
 **Never tried:** touch gestures (pan, pinch, rotate) and the location permission request with a real user-location dot on
 a real phone; Nominatim on a phone (the Pixel used its own Geocoder); Linux.
 
+## When to use it
+
+**A good choice for:**
+
+- Showing a real street map inside the game with pins, lines, areas and address search, on iOS, macOS, Android and the web.
+- Maps without an API key or a billing account: it uses Apple's maps, or free OpenStreetMap maps on Android and the web.
+
+**Better with something else:**
+
+- A fixed area or an invented world: a sprite or a tilemap works offline and the game can draw over it. This map always lies on top.
+- Windows and Linux games: there is no map there, every call answers Unsupported.
+- Only needing the position or a distance, with no map on screen: GMLocation is enough.
+
 ## Why MapLibre on Android (and not Google Maps)
 
 Google's Maps SDK needs an API key tied to a Google Cloud billing account, and every game would have to bring its own.
