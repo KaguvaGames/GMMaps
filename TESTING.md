@@ -27,7 +27,7 @@ and destroy, and that **every async callback ran exactly once**.
 
 | Platform | Command |
 |---|---|
-| HTML5 | Build with Igor `-- HTML5 zip` (or `GameNetworkingSockets/tools/html5_check/build_html5.ps1`), serve the folder and open `index.html?maps_autotest=1`; the result is in the console (`checks: N passed`) |
+| HTML5 | Build with Igor `-- HTML5 zip`, serve the folder and open `index.html?maps_autotest=1`; the result is in the console (`checks: N passed`) |
 | macOS | `bash tools/mac/run_autotest.sh` on the Mac (over SSH is fine: the runner starts with `open`) |
 | iOS simulator | `bash tools/mac/ios_sim.sh` on the Mac: builds the xcframework, the Xcode project, the app for the simulator, then runs it with `GMMAPS_AUTOTEST=1` in its own simulator `gmmaps_autotest_sim` |
 | Windows | `tools/windows/build.ps1` for the DLL, then `tools/windows/task.ps1` (runs the game as a scheduled task in the logged-in desktop session, because a game started from SSH has no window) |
