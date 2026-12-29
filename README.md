@@ -162,9 +162,9 @@ shapes page (pins, a sprite marker, lines, areas, taps), a geocoding and snapsho
 
 ## Support
 
-GMMaps is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMMaps is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licence
 
-GMMaps: free to use, also in games you sell. Your game's credits must say "Uses GMMaps by Kaguva Games". See [LICENSE](LICENSE).
+GMMaps: free to use, also in games you sell. Your game's credits must say "Uses GMMaps by Kaguva". See [LICENSE](LICENSE).
